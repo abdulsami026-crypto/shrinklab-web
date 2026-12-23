@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>MediaForge — Zero-Upload Video &amp; Audio Studio | PixelForge Studio</title>
+  <title>ShrinkLab — Video &amp; Audio Compressor, Resizer &amp; Studio | PixelForge Studio</title>
   <meta name="description" content="Free, privacy-first browser video & audio editor by PixelForge Studio. Trim, compress, mute, speed-change, reverse audio, extract WAV, grab frames & create animated GIFs — 100% locally with zero uploads." />
-  <meta property="og:title" content="MediaForge — Zero-Upload Video & Audio Studio | PixelForge Studio" />
+  <meta property="og:title" content="ShrinkLab — Video & Audio Compressor, Resizer & Studio | PixelForge Studio" />
   <meta property="og:description" content="Trim, compress, reverse audio, extract WAV, grab frames & make animated GIFs right inside your browser. Zero uploads, zero sign-up." />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://abdulsami026-crypto.github.io/pixelforge-web/logo.webp" />
-  <meta property="og:url" content="https://abdulsami026-crypto.github.io/mediaforge-web/" />
+  <meta property="og:url" content="https://abdulsami026-crypto.github.io/shrinklab-web/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="MediaForge — by PixelForge Studio" />
+  <meta name="twitter:title" content="ShrinkLab — by PixelForge Studio" />
   <meta name="twitter:description" content="100% local, zero-upload browser video & audio studio. Trim, compress, mute, reverse, GIF & WAV." />
   <link rel="icon" type="image/webp" href="https://abdulsami026-crypto.github.io/pixelforge-web/logo.webp" />
   <style>
@@ -569,9 +569,9 @@
   <nav>
     <div class="wrap nav-in">
       <a class="brand" href="https://abdulsami026-crypto.github.io/pixelforge-web/" target="_blank" rel="noopener">
-        <div class="cube">M</div>
+        <div class="cube">S</div>
         <div class="brand-text">
-          <span class="brand-name">MediaForge</span>
+          <span class="brand-name">ShrinkLab</span>
           <span class="brand-sub">by <strong>PixelForge Studio</strong></span>
         </div>
       </a>
@@ -847,11 +847,11 @@
   <!-- Footer -->
   <footer>
     <div class="wrap foot-in">
-      <div class="foot-brand"><strong>MediaForge</strong> — crafted by <a href="https://abdulsami026-crypto.github.io/pixelforge-web/" target="_blank" rel="noopener">PixelForge Studio</a></div>
+      <div class="foot-brand"><strong>ShrinkLab</strong> — crafted by <a href="https://abdulsami026-crypto.github.io/pixelforge-web/" target="_blank" rel="noopener">PixelForge Studio</a></div>
       <div class="foot-links">
         <a href="https://abdulsami026-crypto.github.io/pixelforge-web/" target="_blank" rel="noopener">Studio Home</a>
         <a href="https://abdulsami026-crypto.github.io/fitly-web/" target="_blank" rel="noopener">Fitly File Tools</a>
-        <a href="https://github.com/abdulsami026-crypto/mediaforge-web" target="_blank" rel="noopener">Source on GitHub</a>
+        <a href="https://github.com/abdulsami026-crypto/shrinklab-web" target="_blank" rel="noopener">Source on GitHub</a>
         <a href="#credits" id="btnOpenCredits">Credits</a>
       </div>
       <div style="font-size:0.74rem">All processing happens strictly in your browser. Zero uploads • MIT License.</div>
@@ -868,7 +868,7 @@
       <div class="credit-eyebrow">Official Release</div>
       <h2 id="creditTitle">Built under PixelForge Studio</h2>
       <p>
-        <strong>MediaForge</strong> is a privacy-first, zero-upload browser video &amp; audio studio proudly crafted under the umbrella of <strong>PixelForge Studio</strong>.
+        <strong>ShrinkLab</strong> is a privacy-first, zero-upload browser video &amp; audio studio proudly crafted under the umbrella of <strong>PixelForge Studio</strong>.
       </p>
       <div class="credit-badges">
         <span class="credit-badge">100% Local Processing</span>
@@ -876,7 +876,7 @@
         <span class="credit-badge">Free &amp; MIT Open Source</span>
       </div>
       <div class="credit-actions">
-        <button id="btnEnterStudio" class="btn btn-primary" type="button">Enter MediaForge</button>
+        <button id="btnEnterStudio" class="btn btn-primary" type="button">Enter ShrinkLab</button>
         <a class="btn btn-soft" href="https://abdulsami026-crypto.github.io/pixelforge-web/" target="_blank" rel="noopener">Visit PixelForge Studio</a>
       </div>
       <label class="credit-skip">
@@ -928,7 +928,7 @@
         if (s < 60) return `${s.toFixed(2)}s`;
         return `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
       }
-      function baseName() { return (mediaFile && mediaFile.name.replace(/\.[^.]+$/, '')) || 'mediaforge-export'; }
+      function baseName() { return (mediaFile && mediaFile.name.replace(/\.[^.]+$/, '')) || 'shrinklab-export'; }
       function getAudioCtx() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); return audioCtx; }
       function seekVideo(v, t) {
         return new Promise((res) => {
@@ -1162,7 +1162,7 @@
               g.fillStyle = '#ffffff';
               g.font = '800 38px system-ui, sans-serif';
               g.textAlign = 'center';
-              g.fillText('MEDIAFORGE', c.width/2, c.height/2 + 6);
+              g.fillText('SHRINKLAB', c.width/2, c.height/2 + 6);
               g.font = '600 16px monospace';
               g.fillStyle = 'rgba(255,255,255,0.82)';
               g.fillText(`PixelForge Studio • ${t.toFixed(2)}s / 4.00s`, c.width/2, c.height/2 + 38);
@@ -1175,7 +1175,7 @@
 
           const blob = await new Promise((res) => { rec.onstop = () => res(new Blob(chunks, { type: 'video/webm' })); rec.stop(); });
           status.classList.add('hidden');
-          await loadFile(new File([blob], 'mediaforge-demo.webm', { type: 'video/webm' }));
+          await loadFile(new File([blob], 'shrinklab-demo.webm', { type: 'video/webm' }));
         } catch (err) {
           status.textContent = 'Demo generation failed: ' + err.message;
         }

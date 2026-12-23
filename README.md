@@ -1,8 +1,8 @@
-# MediaForge
+# ShrinkLab
 
 **A free, 100% local, zero-upload browser Video & Audio Studio** — crafted under the [**PixelForge Studio**](https://abdulsami026-crypto.github.io/pixelforge-web/) umbrella.
 
-> Live app: **https://abdulsami026-crypto.github.io/mediaforge-web/**
+> Live app: **https://abdulsami026-crypto.github.io/shrinklab-web/**
 
 ---
 
