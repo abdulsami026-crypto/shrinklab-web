@@ -447,6 +447,120 @@
       z-index: 90;
     }
     .toast.show { opacity: 1; }
+
+    /* PixelForge Studio Credits Pop-up */
+    .credit-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(12, 12, 18, 0.58);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s var(--ease);
+    }
+    .credit-backdrop.open { opacity: 1; pointer-events: auto; }
+    .credit-modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 30px 26px 24px;
+      text-align: center;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.35);
+      transform: translateY(16px) scale(0.96);
+      transition: transform 0.3s var(--ease);
+      position: relative;
+    }
+    .credit-backdrop.open .credit-modal { transform: translateY(0) scale(1); }
+    .credit-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--bg2);
+      color: var(--muted);
+      font-size: 15px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .credit-close:hover { color: var(--ink); border-color: var(--accent); }
+    .credit-mark {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      margin: 0 auto 14px;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #fff;
+      font-size: 24px;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 28px rgba(255, 90, 31, 0.38);
+    }
+    .credit-eyebrow {
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .credit-modal h2 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      margin-bottom: 8px;
+    }
+    .credit-modal p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+    .credit-badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+      margin-bottom: 20px;
+    }
+    .credit-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg2);
+      border: 1px solid var(--line);
+      color: var(--ink2);
+    }
+    .credit-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    @media (min-width: 440px) {
+      .credit-actions { flex-direction: row; justify-content: center; }
+    }
+    .credit-skip {
+      margin-top: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .credit-skip input { accent-color: var(--accent); cursor: pointer; }
   </style>
 </head>
 <body>
@@ -738,12 +852,39 @@
         <a href="https://abdulsami026-crypto.github.io/pixelforge-web/" target="_blank" rel="noopener">Studio Home</a>
         <a href="https://abdulsami026-crypto.github.io/fitly-web/" target="_blank" rel="noopener">Fitly File Tools</a>
         <a href="https://github.com/abdulsami026-crypto/mediaforge-web" target="_blank" rel="noopener">Source on GitHub</a>
+        <a href="#credits" id="btnOpenCredits">Credits</a>
       </div>
       <div style="font-size:0.74rem">All processing happens strictly in your browser. Zero uploads • MIT License.</div>
     </div>
   </footer>
 
   <div id="toast" class="toast"></div>
+
+  <!-- PixelForge Studio Umbrella Credits Pop-up -->
+  <div id="creditModal" class="credit-backdrop" role="dialog" aria-modal="true" aria-labelledby="creditTitle">
+    <div class="credit-modal">
+      <button id="btnCloseCredits" class="credit-close" type="button" aria-label="Close credits">×</button>
+      <div class="credit-mark">P</div>
+      <div class="credit-eyebrow">Official Release</div>
+      <h2 id="creditTitle">Built under PixelForge Studio</h2>
+      <p>
+        <strong>MediaForge</strong> is a privacy-first, zero-upload browser video &amp; audio studio proudly crafted under the umbrella of <strong>PixelForge Studio</strong>.
+      </p>
+      <div class="credit-badges">
+        <span class="credit-badge">100% Local Processing</span>
+        <span class="credit-badge">Zero Server Uploads</span>
+        <span class="credit-badge">Free &amp; MIT Open Source</span>
+      </div>
+      <div class="credit-actions">
+        <button id="btnEnterStudio" class="btn btn-primary" type="button">Enter MediaForge</button>
+        <a class="btn btn-soft" href="https://abdulsami026-crypto.github.io/pixelforge-web/" target="_blank" rel="noopener">Visit PixelForge Studio</a>
+      </div>
+      <label class="credit-skip">
+        <input id="chkDontShow" type="checkbox" />
+        <span>Don't show this pop-up again</span>
+      </label>
+    </div>
+  </div>
 
   <script>
     (() => {
@@ -1326,6 +1467,24 @@
       $('btnExportGif').addEventListener('click', exportGif);
       $('btnGrabFrame').addEventListener('click', grabFrame);
       $('btnContactSheet').addEventListener('click', makeContactSheet);
+
+      // PixelForge Studio Credits Pop-up
+      const creditModal = $('creditModal');
+      const chkDontShow = $('chkDontShow');
+      function openCredits() { creditModal.classList.add('open'); }
+      function closeCredits() {
+        creditModal.classList.remove('open');
+        if (chkDontShow.checked) localStorage.setItem('mf-hide-credits', '1');
+      }
+      $('btnCloseCredits').addEventListener('click', closeCredits);
+      $('btnEnterStudio').addEventListener('click', closeCredits);
+      $('btnOpenCredits').addEventListener('click', (e) => { e.preventDefault(); openCredits(); });
+      creditModal.addEventListener('click', (e) => { if (e.target === creditModal) closeCredits(); });
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && creditModal.classList.contains('open')) closeCredits(); });
+
+      if (localStorage.getItem('mf-hide-credits') !== '1') {
+        setTimeout(openCredits, 320);
+      }
     })();
   </script>
 </body>
