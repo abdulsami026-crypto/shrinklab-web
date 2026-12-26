@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ShrinkLab — Video &amp; Audio Compressor, Resizer &amp; Studio | PixelForge Studio</title>
+  <meta name="google-site-verification" content="-MIGs3en13X7J1A0YyxDrPbyanJtxchhKtQJ3FS7Sxc" />
+  <meta name="robots" content="index, follow" />
   <meta name="description" content="Free, privacy-first browser video & audio editor by PixelForge Studio. Trim, compress, mute, speed-change, reverse audio, extract WAV, grab frames & create animated GIFs — 100% locally with zero uploads." />
   <meta property="og:title" content="ShrinkLab — Video & Audio Compressor, Resizer & Studio | PixelForge Studio" />
   <meta property="og:description" content="Trim, compress, reverse audio, extract WAV, grab frames & make animated GIFs right inside your browser. Zero uploads, zero sign-up." />
@@ -14,6 +16,29 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="ShrinkLab — by PixelForge Studio" />
   <meta name="twitter:description" content="100% local, zero-upload browser video & audio studio. Trim, compress, mute, reverse, GIF & WAV." />
+  <meta name="twitter:image" content="https://abdulsami026-crypto.github.io/pixelforge-web/logo.webp" />
+  <meta property="og:site_name" content="ShrinkLab by PixelForge Studio" />
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ShrinkLab",
+  "url": "https://abdulsami026-crypto.github.io/shrinklab-web/",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Web browser",
+  "description": "Free browser-based video and audio toolkit for compression, trimming, resizing, GIF creation, WAV extraction and frame capture. Media files are processed locally.",
+  "offers": {
+    "@type": "Offer",
+    "price": 0,
+    "priceCurrency": "USD"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "PixelForge Studio",
+    "url": "https://abdulsami026-crypto.github.io/pixelforge-web/"
+  }
+}
+  </script>
   <link rel="icon" href="data:," />
   <style>
     :root {
@@ -857,7 +882,8 @@
         <a href="https://github.com/abdulsami026-crypto/shrinklab-web" target="_blank" rel="noopener">Source on GitHub</a>
         <a href="#credits" id="btnOpenCredits">Credits</a>
       </div>
-      <div style="font-size:0.74rem">All processing happens strictly in your browser. Zero uploads • MIT License.</div>
+      <div style="font-size:0.74rem">Media files are processed strictly in your browser. Zero media uploads • MIT License.</div>
+      <div style="font-size:0.74rem;line-height:1.6"><label><input type="checkbox" id="analyticsConsent" /> Allow optional Google Analytics</label> — helps us understand visits; never sends your media, file names or editing activity. Off by default. You can withdraw consent here at any time. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google privacy policy</a>.</div>
     </div>
   </footer>
 
@@ -1577,5 +1603,50 @@
       }
     })();
   </script>
+<script>
+(() => {
+  const id = 'G-SKRFF2EJ38';
+  const key = 'shrinklab-analytics-consent-v1';
+  const control = document.getElementById('analyticsConsent');
+  if (!control) return;
+  let started = false;
+  function enable() {
+    if (started) return;
+    started = true;
+    window['ga-disable-' + id] = false;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function(){ window.dataLayer.push(arguments); };
+    window.gtag('js', new Date());
+    window.gtag('config', id, {
+      send_page_view: false, allow_google_signals: false,
+      allow_ad_personalization_signals: false, cookie_path: '/shrinklab-web/'
+    });
+    window.gtag('event', 'page_view', {
+      page_location: 'https://abdulsami026-crypto.github.io/shrinklab-web/',
+      page_title: document.title,
+      page_referrer: document.referrer ? new URL(document.referrer).origin + '/' : ''
+    });
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+    document.head.appendChild(script);
+  }
+  try { control.checked = localStorage.getItem(key) === 'yes'; } catch {}
+  if (control.checked) enable();
+  control.addEventListener('change', () => {
+    try { localStorage.setItem(key, control.checked ? 'yes' : 'no'); } catch {}
+    if (control.checked) { window['ga-disable-' + id] = false; enable(); }
+    else {
+      window['ga-disable-' + id] = true;
+      for (const cookie of document.cookie.split(';')) {
+        const name = cookie.split('=')[0].trim();
+        if (/^_ga(?:_|$)/.test(name)) document.cookie = name + '=; Max-Age=0; Path=/shrinklab-web/';
+      }
+      location.reload();
+    }
+  });
+})();
+</script>
 </body>
 </html>
+
