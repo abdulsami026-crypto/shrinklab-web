@@ -1,30 +1,21 @@
-# Release candidate audit
+# ShrinkLab release audit
 
 ## Changes
 - Validate media before replacing the current input; surface decoder failures and timeouts.
-- Prevent concurrent exports or file changes; release temporary tracks and videos.
-- Safely render local filenames as text instead of HTML.
-- Handle portrait resize constraints, trim endpoints, frame MIME extensions, and very large GIF requests.
-- Keep prior downloads available across new files; allow explicit clearing of object URLs.
-- Hide video-only tools for audio inputs, improve credits dialog keyboard focus, and make status messages accessible.
-- Clarify codec limitations and avoid claiming original-source lossless audio.
+- Prevent concurrent operations and release temporary tracks and videos.
+- Render local filenames as text, constrain portrait resizing and large GIFs, and correct frame extensions and trim bounds.
+- Preserve prior downloads until explicitly cleared; hide irrelevant tools for audio inputs.
+- Improve credits-dialog keyboard focus and status messages; clarify codec and PCM limitations.
 
-## Verified
-- JavaScript parses successfully.
-- All statically referenced HTML IDs exist and are unique.
-- Node encoder tests: WAV headers, PCM samples, reverse/gain, mono, fade-out, GIF header/trailer.
-- Independent GIF decoding in Pillow: 5 frames, all 72,000 pixels match expected palette output.
-- FFprobe recognizes exported WAV fixture as 48 kHz stereo PCM S16LE.
+## Verified on December 26, 2026
+- Source parses successfully; static HTML IDs are unique and references resolve.
+- Node encoder tests pass; independent Pillow decoding verified all 72,000 GIF test pixels; FFprobe recognized 48 kHz stereo PCM WAV.
+- [GitHub Actions Chromium run](https://github.com/abdulsami026-crypto/shrinklab-web/actions/runs/51938533728) passed at commit 6cbc04e.
+- Browser test at 390 x 844 viewport: video/audio import, video export with audio and muted, WAV export, all three GIF modes, three image formats, contact sheet, portrait resize, reversed mono WAV, invalid input recovery, same-file reload, built-in demo, theme persistence, and no unexpected HTTP requests or uncaught page errors.
+- Actual downloaded exports were checked with FFprobe; mobile-width overflow assertion passed.
 
-## Release blockers / manual browser checks
-Full browser execution could not be completed in the audit environment because the Chromium binary was unavailable. Do not merge until the following are checked on desktop Chrome and Android Chrome; Safari/Firefox compatibility is separate:
-- Upload valid video/audio, invalid file, reselect same file, switch inputs while playing.
-- Generate built-in demo; verify duration and waveform.
-- Trim, resize a portrait and landscape clip, compress, change speed, mute; play/download WebM and check duration and audio.
-- WAV extraction speed, trim, gain, reverse, mono and fades.
-- Forward, reverse and boomerang GIF playback.
-- Snapshot PNG/JPEG/WebP and contact sheet.
-- Verify no unexpected network requests, mobile overflow, keyboard navigation, light/dark persistence.
-- Test large files, unsupported codecs and recovery after export failure.
+## Remaining coverage
+This verifies Chromium with synthetic fixtures and a mobile-sized viewport, not a physical Android device or Safari/Firefox. Manual verification of large files, varied codecs, all playback speeds and precise trim points, long-running memory/performance, and assistive-technology behavior is still recommended. Video export remains WebM and depends on browser codec support.
 
-Run the portable encoder tests with `node tests/encoders.cjs`.
+## Reproduce
+Run node encoder-test.cjs for the unit tests. The GitHub Actions browser-tests workflow installs Chromium and FFmpeg, then runs node browser-test.cjs.
