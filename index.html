@@ -8,12 +8,13 @@
   <meta property="og:title" content="ShrinkLab — Video & Audio Compressor, Resizer & Studio | PixelForge Studio" />
   <meta property="og:description" content="Trim, compress, reverse audio, extract WAV, grab frames & make animated GIFs right inside your browser. Zero uploads, zero sign-up." />
   <meta property="og:type" content="website" />
+  <link rel="canonical" href="https://abdulsami026-crypto.github.io/shrinklab-web/" />
   <meta property="og:image" content="https://abdulsami026-crypto.github.io/pixelforge-web/logo.webp" />
   <meta property="og:url" content="https://abdulsami026-crypto.github.io/shrinklab-web/" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="ShrinkLab — by PixelForge Studio" />
   <meta name="twitter:description" content="100% local, zero-upload browser video & audio studio. Trim, compress, mute, reverse, GIF & WAV." />
-  <link rel="icon" type="image/webp" href="https://abdulsami026-crypto.github.io/pixelforge-web/logo.webp" />
+  <link rel="icon" href="data:," />
   <style>
     :root {
       --ink: #191920;
@@ -44,6 +45,7 @@
       --shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
       --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.25);
     }
+    [hidden] { display: none !important; }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html { scroll-behavior: smooth; }
     body {
@@ -608,7 +610,7 @@
         </svg>
       </div>
       <h2>Drop a video or audio file to begin</h2>
-      <p>Supports MP4, WebM, MOV, MP3, WAV, M4A &amp; OGG. Files never leave your device.</p>
+      <p>Supports browser-decodable MP4, WebM, MOV, MP3, WAV, M4A &amp; OGG. Codec support varies by browser. Files never leave your device.</p>
       <div class="drop-cta">
         <button id="btnPick" type="button" class="btn btn-primary">Choose File</button>
         <button id="btnDemoHero" type="button" class="btn btn-soft">Try 4s Demo Clip</button>
@@ -687,9 +689,9 @@
                 <span class="field-label">Resolution</span>
                 <select id="vidScale">
                   <option value="orig">Original</option>
-                  <option value="1280">720p (Max 1280px)</option>
-                  <option value="854">480p (Max 854px)</option>
-                  <option value="640">360p (Max 640px)</option>
+                  <option value="1280">720p (1280×720 max)</option>
+                  <option value="854">480p (854×480 max)</option>
+                  <option value="640">360p (640×360 max)</option>
                 </select>
               </label>
               <label class="field">
@@ -726,7 +728,7 @@
           <div id="panel-audio" class="tool-panel hidden" style="display:flex;flex-direction:column;gap:14px">
             <div>
               <h3>Audio Lab — Extract, Reverse &amp; Enhance</h3>
-              <p class="panel-desc">Extracts audio from any video or sound file and renders a lossless 16-bit PCM <code>.wav</code> instantly.</p>
+              <p class="panel-desc">Extracts audio from any video or sound file and renders an uncompressed 16-bit PCM <code>.wav</code> instantly.</p>
             </div>
             <div class="fields-2">
               <label class="field">
@@ -748,11 +750,11 @@
             </div>
             <div class="check-row">
               <label class="check-label"><input id="audReverse" type="checkbox" /> Reverse Audio</label>
-              <label class="check-label"><input id="audMono" type="checkbox" /> Convert to Mono (50% smaller)</label>
+              <label class="check-label"><input id="audMono" type="checkbox" /> Convert to Mono</label>
             </div>
             <div class="action-row">
               <button id="btnExportWav" type="button" class="btn btn-primary">Export Audio (.wav)</button>
-              <span class="hint">Fast offline render — works on mobile &amp; desktop.</span>
+              <span class="hint">Offline render — supported browsers only.</span>
             </div>
           </div>
 
@@ -823,7 +825,7 @@
           <!-- Progress -->
           <div id="progressWrap" class="progress-wrap hidden">
             <div class="progress-top">
-              <span style="display:inline-flex;align-items:center;gap:8px"><span class="spinner"></span><span id="progressLabel">Processing…</span></span>
+              <span style="display:inline-flex;align-items:center;gap:8px"><span class="spinner"></span><span id="progressLabel" role="status" aria-live="polite">Processing…</span></span>
               <span id="progressPct" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)">0%</span>
             </div>
             <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
@@ -835,6 +837,7 @@
           <div class="exports-head">
             <h3>Exports</h3>
             <span id="exportCount" class="exports-count">0 files</span>
+            <button id="btnClearExports" class="btn btn-soft btn-sm hidden" type="button">Clear</button>
           </div>
           <div id="outputList" class="exports-list">
             <div class="exports-empty">Your processed videos, WAVs, GIFs &amp; snapshots will appear here for instant download.</div>
@@ -858,7 +861,7 @@
     </div>
   </footer>
 
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- PixelForge Studio Umbrella Credits Pop-up -->
   <div id="creditModal" class="credit-backdrop" role="dialog" aria-modal="true" aria-labelledby="creditTitle">
@@ -891,15 +894,59 @@
       const $ = (id) => document.getElementById(id);
       let mediaFile = null, mediaURL = null, mediaKind = null, duration = 0;
       let decodedAudio = null, audioCtx = null, exportCount = 0, isBusy = false;
+      let audioDecodePromise = null;
+      const outputURLs = new Set();
+      const safeStorage = {
+        get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+        set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+      };
+      function stopMedia(el) { el.pause(); el.removeAttribute('src'); el.load(); }
+      function waitMedia(el, predicate, event, timeout = 15000) {
+        if (predicate()) return Promise.resolve();
+        return new Promise((resolve, reject) => {
+          let timer;
+          const cleanup = () => { clearTimeout(timer); el.removeEventListener(event, ready); el.removeEventListener('error', failed); };
+          const ready = () => { if (predicate()) { cleanup(); resolve(); } };
+          const failed = () => { cleanup(); reject(new Error('Media could not be decoded by this browser.')); };
+          el.addEventListener(event, ready);
+          el.addEventListener('error', failed);
+          timer = setTimeout(() => { cleanup(); reject(new Error('Media loading or seeking timed out.')); }, timeout);
+          ready();
+        });
+      }
+      async function openVideo(url = mediaURL) {
+        const v = document.createElement('video');
+        v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+        try { await waitMedia(v, () => v.readyState >= 2, 'loadeddata'); return v; }
+        catch (err) { stopMedia(v); throw err; }
+      }
+      function recorderType() {
+        if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error('Video recording is not supported in this browser. Try a current Chromium-based browser.');
+        const types = ['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'];
+        const mime = types.find(t => MediaRecorder.isTypeSupported(t));
+        if (!mime) throw new Error('WebM recording is not supported in this browser.');
+        return mime;
+      }
+      function captureRecording(rec, chunks, timeout) {
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('Encoder timed out.')), timeout);
+          rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+          rec.onerror = e => { clearTimeout(timer); reject(e.error || new Error('Encoder failed.')); };
+          rec.onstop = () => { clearTimeout(timer); const blob = new Blob(chunks, {type:'video/webm'}); blob.size ? resolve(blob) : reject(new Error('Empty export.')); };
+        });
+      }
+      function canvasBlob(canvas, format, quality) {
+        return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image encoding failed.')), format, quality));
+      }
 
       // Theme toggle
-      const savedTheme = localStorage.getItem('mf-theme');
+      const savedTheme = safeStorage.get('mf-theme');
       if (savedTheme === 'dark') applyTheme('dark');
       function applyTheme(t) {
         document.documentElement.setAttribute('data-theme', t);
         $('iconMoon').classList.toggle('hidden', t === 'dark');
         $('iconSun').classList.toggle('hidden', t !== 'dark');
-        localStorage.setItem('mf-theme', t);
+        safeStorage.set('mf-theme', t);
         drawWaveform();
       }
       $('btnTheme').addEventListener('click', () => {
@@ -913,7 +960,7 @@
         el.textContent = msg;
         el.classList.add('show');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 4500);
       }
 
       // Helpers
@@ -930,15 +977,12 @@
       }
       function baseName() { return (mediaFile && mediaFile.name.replace(/\.[^.]+$/, '')) || 'shrinklab-export'; }
       function getAudioCtx() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); return audioCtx; }
-      function seekVideo(v, t) {
-        return new Promise((res) => {
-          if (Math.abs(v.currentTime - t) < 0.015) return res();
-          let done = false;
-          const finish = () => { if (!done) { done = true; v.removeEventListener('seeked', finish); res(); } };
-          v.addEventListener('seeked', finish);
-          v.currentTime = t;
-          setTimeout(finish, 450);
-        });
+      async function seekVideo(v, t) {
+        const target = Math.max(0, Number.isFinite(v.duration) ? Math.min(t, Math.max(0, v.duration - 0.001)) : t);
+        if (Math.abs(v.currentTime - target) > 0.001 || v.readyState < 2) {
+          v.currentTime = target;
+          await waitMedia(v, () => !v.seeking && v.readyState >= 2, 'seeked');
+        }
       }
       function setProgress(show, label = 'Processing…', pct = 0) {
         isBusy = show;
@@ -947,12 +991,20 @@
         const p = Math.max(0, Math.min(100, Math.round(pct)));
         $('progressPct').textContent = `${p}%`;
         $('progressBar').style.width = `${p}%`;
+        for (const id of ['btnPick','btnDemoNav','btnDemoHero','btnChangeFile','fileInput']) $(id).disabled = show;
+        document.querySelectorAll('.tool-panel button,.tool-panel select,.tool-panel input,.range-grid input').forEach(el => el.disabled = show);
       }
       function getRange() {
-        let s = parseFloat($('trimStart').value) || 0;
-        let e = parseFloat($('trimEnd').value) || duration;
-        if (e <= s) e = Math.min(duration, s + 0.1);
-        return { start: s, end: e, len: Math.max(0.1, e - s) };
+        const minLen = Math.min(0.01, duration);
+        let s = Math.max(0, Math.min(duration - minLen, Number($('trimStart').value) || 0));
+        let e = Math.min(duration, Math.max(s + minLen, Number($('trimEnd').value) || 0));
+        return { start:s, end:e, len:Math.max(0,e-s) };
+      }
+      function clearOutputs() {
+        for (const url of outputURLs) URL.revokeObjectURL(url);
+        outputURLs.clear(); exportCount = 0; $('btnClearExports').classList.add('hidden');
+        $('exportCount').textContent = '0 files';
+        $('outputList').innerHTML = '<div class="exports-empty">Your processed files will appear here for download.</div>';
       }
       function updateRangeLabel() {
         const { start, end, len } = getRange();
@@ -962,44 +1014,48 @@
       function addOutputCard({ title, blob, filename, previewKind }) {
         const list = $('outputList');
         if (exportCount === 0) list.innerHTML = '';
-        exportCount++;
+        exportCount++; $('btnClearExports').classList.remove('hidden');
         $('exportCount').textContent = `${exportCount} ${exportCount === 1 ? 'file' : 'files'}`;
         const url = URL.createObjectURL(blob);
         const orig = mediaFile ? mediaFile.size : 0;
-        let diff = '';
-        if (orig && previewKind !== 'image') {
-          const pct = Math.round(((blob.size - orig) / orig) * 100);
-          diff = pct < 0 ? `<span class="out-save">${pct}%</span>` : `<span>+${pct}%</span>`;
-        }
-        let prev = '';
-        if (previewKind === 'image' || previewKind === 'gif') prev = `<img src="${url}" alt="${title}" />`;
-        else if (previewKind === 'video') prev = `<video src="${url}" controls playsinline></video>`;
-        else if (previewKind === 'audio') prev = `<audio src="${url}" controls></audio>`;
-
+        outputURLs.add(url);
         const card = document.createElement('div');
         card.className = 'out-card';
-        card.innerHTML = `
-          <div class="out-top">
-            <div class="out-info">
-              <div class="out-title">${title}</div>
-              <div class="out-meta"><span>${fmtBytes(blob.size)}</span>${diff}</div>
-            </div>
-            <a class="btn btn-primary btn-sm" href="${url}" download="${filename}">Save</a>
-          </div>
-          ${prev}
-        `;
+        card.innerHTML = '<div class="out-top"><div class="out-info"><div class="out-title"></div><div class="out-meta"></div></div><a class="btn btn-primary btn-sm">Save</a></div>';
+        card.querySelector('.out-title').textContent = title;
+        const meta = card.querySelector('.out-meta');
+        meta.textContent = fmtBytes(blob.size);
+        if (orig && previewKind !== 'image') {
+          const pct = Math.round(((blob.size - orig) / orig) * 100);
+          const diff = document.createElement('span');
+          diff.textContent = (pct > 0 ? '+' : '') + pct + '%';
+          if (pct < 0) diff.className = 'out-save';
+          meta.append(diff);
+        }
+        const save = card.querySelector('a'); save.href = url; save.download = filename;
+        const prev = document.createElement(previewKind === 'image' || previewKind === 'gif' ? 'img' : previewKind);
+        prev.src = url;
+        if (prev.tagName === 'IMG') prev.alt = title;
+        else { prev.controls = true; prev.playsInline = true; prev.preload = 'metadata'; }
+        card.append(prev);
         list.prepend(card);
         toast(`Ready: ${filename}`);
       }
 
+      $('btnClearExports').addEventListener('click', () => { if (!isBusy && confirm('Clear all export previews? Save any files you need first.')) clearOutputs(); });
       // Tabs
       function setTab(name) {
-        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const active = b.dataset.tab === name;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-selected', String(active));
+          b.hidden = mediaKind === 'audio' && b.dataset.tab !== 'audio';
+        });
         document.querySelectorAll('.tool-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `panel-${name}`));
       }
       $('toolTabs').addEventListener('click', (e) => {
         const b = e.target.closest('.tab-btn');
-        if (b) setTab(b.dataset.tab);
+        if (b && !isBusy && (mediaKind !== 'audio' || b.dataset.tab === 'audio')) setTab(b.dataset.tab);
       });
 
       // Waveform
@@ -1046,78 +1102,83 @@
 
       // Load File
       async function loadFile(file) {
-        if (mediaURL) URL.revokeObjectURL(mediaURL);
-        mediaFile = file;
-        mediaURL = URL.createObjectURL(file);
-        decodedAudio = null;
-        mediaKind = file.type.startsWith('audio/') ? 'audio' : 'video';
-
-        $('dropZone').classList.add('hidden');
-        $('heroBar').classList.add('hidden');
-        $('workspace').classList.remove('hidden');
-        $('btnChangeFile').classList.remove('hidden');
-        $('mediaName').textContent = file.name;
-        $('mediaSize').textContent = fmtBytes(file.size);
-        $('mediaTypeBadge').textContent = mediaKind.toUpperCase();
-        $('videoWaveWrap').classList.add('hidden');
-
-        const vEl = $('videoPreview'), aEl = $('audioPreview');
-        if (mediaKind === 'video') {
-          $('audioPreviewBox').classList.add('hidden');
-          vEl.classList.remove('hidden');
-          vEl.src = mediaURL;
-          await new Promise((res, rej) => { vEl.onloadedmetadata = res; vEl.onerror = () => rej(new Error('Unsupported video')); });
-          duration = isFinite(vEl.duration) && vEl.duration > 0 ? vEl.duration : 5;
-          $('mediaRes').textContent = `${vEl.videoWidth}×${vEl.videoHeight}`;
-          setTab('video');
-        } else {
-          vEl.classList.add('hidden');
-          $('audioPreviewBox').classList.remove('hidden');
-          aEl.src = mediaURL;
-          await new Promise((res, rej) => { aEl.onloadedmetadata = res; aEl.onerror = () => rej(new Error('Unsupported audio')); });
-          duration = isFinite(aEl.duration) && aEl.duration > 0 ? aEl.duration : 5;
-          $('mediaRes').textContent = 'Audio';
-          setTab('audio');
-        }
-
-        $('mediaDur').textContent = fmtTime(duration);
-        $('trimStart').max = duration.toFixed(2);
-        $('trimEnd').max = duration.toFixed(2);
-        $('trimStart').value = 0;
-        $('trimEnd').value = duration.toFixed(2);
-        updateRangeLabel();
-
-        decodeCurrentAudio().then((buf) => {
-          if (buf && mediaKind === 'video') $('videoWaveWrap').classList.remove('hidden');
-          drawWaveform();
-        }).catch(() => {});
+        if (isBusy) return;
+        const kind = file.type.startsWith('audio/') || (!file.type && /\.(wav|mp3|m4a|aac|ogg|flac|opus)$/i.test(file.name)) ? 'audio' : 'video';
+        const candidateURL = URL.createObjectURL(file);
+        const probe = document.createElement(kind);
+        probe.preload = 'auto'; probe.src = candidateURL; probe.muted = true;
+        setProgress(true, 'Opening media…', 5);
+        try {
+          await waitMedia(probe, () => probe.readyState >= 2, 'loadeddata');
+          if (!Number.isFinite(probe.duration)) {
+            probe.currentTime = 1e10;
+            await waitMedia(probe, () => Number.isFinite(probe.duration) && probe.duration > 0, 'durationchange');
+            await seekVideo(probe, 0);
+          }
+          if (!Number.isFinite(probe.duration) || probe.duration <= 0) throw new Error('Invalid or unsupported media duration.');
+          const vEl = $('videoPreview'), aEl = $('audioPreview');
+          stopMedia(vEl); stopMedia(aEl);
+          if (mediaURL) URL.revokeObjectURL(mediaURL);
+          mediaFile = file; mediaURL = candidateURL; mediaKind = kind; duration = probe.duration;
+          decodedAudio = null; audioDecodePromise = null;
+          $('dropZone').classList.add('hidden'); $('heroBar').classList.add('hidden');
+          $('workspace').classList.remove('hidden'); $('btnChangeFile').classList.remove('hidden');
+          $('mediaName').textContent = file.name; $('mediaSize').textContent = fmtBytes(file.size);
+          $('mediaTypeBadge').textContent = kind.toUpperCase();
+          $('videoWaveWrap').classList.add('hidden');
+          for (const id of ['waveCanvas','videoWaveCanvas']) { const c = $(id); c.getContext('2d').clearRect(0,0,c.width,c.height); }
+          vEl.classList.toggle('hidden', kind !== 'video'); $('audioPreviewBox').classList.toggle('hidden', kind !== 'audio');
+          const el = kind === 'video' ? vEl : aEl;
+          el.muted = false; el.playbackRate = 1; el.src = mediaURL;
+          $('mediaRes').textContent = kind === 'video' ? `${probe.videoWidth}×${probe.videoHeight}` : 'Audio';
+          $('mediaDur').textContent = fmtTime(duration);
+          for (const id of ['trimStart','trimEnd']) { $(id).max = duration; $(id).step = 'any'; }
+          $('trimStart').value = 0; $('trimEnd').value = duration;
+          setTab(kind === 'video' ? 'video' : 'audio'); updateRangeLabel();
+          decodeCurrentAudio().then(buf => {
+            if (mediaFile !== file) return;
+            if (buf && kind === 'video') $('videoWaveWrap').classList.remove('hidden');
+            drawWaveform();
+          }).catch(() => {});
+        } catch (err) {
+          URL.revokeObjectURL(candidateURL); toast('Cannot open file: ' + err.message);
+        } finally { stopMedia(probe); setProgress(false); }
       }
 
       async function decodeCurrentAudio() {
         if (decodedAudio) return decodedAudio;
         if (!mediaFile) return null;
-        try {
-          const ab = await mediaFile.arrayBuffer();
-          decodedAudio = await getAudioCtx().decodeAudioData(ab.slice(0));
-          return decodedAudio;
-        } catch { return null; }
+        if (audioDecodePromise) return audioDecodePromise;
+        const file = mediaFile;
+        audioDecodePromise = (async () => {
+          try {
+            const buf = await getAudioCtx().decodeAudioData(await file.arrayBuffer());
+            if (mediaFile === file) decodedAudio = buf;
+            return buf;
+          } catch { return null; }
+        })();
+        return audioDecodePromise;
       }
 
       // Demo Clip Generator
       async function createDemoClip() {
+        if (isBusy) return;
         const status = $('demoStatus');
+        setProgress(true, 'Generating demo…', 0);
+        let combined, master, rec, stream;
         status.classList.remove('hidden');
         status.textContent = 'Generating a 4s PixelForge demo clip locally…';
         try {
           const c = document.createElement('canvas');
           c.width = 640; c.height = 360;
           const g = c.getContext('2d');
-          const stream = c.captureStream(30);
+          const mime = recorderType();
+          stream = c.captureStream(30);
 
           const ac = getAudioCtx();
           if (ac.state === 'suspended') await ac.resume();
           const dest = ac.createMediaStreamDestination();
-          const master = ac.createGain();
+          master = ac.createGain();
           master.gain.value = 0.2;
           master.connect(dest);
           const notes = [261.63, 329.63, 392.0, 523.25];
@@ -1132,11 +1193,9 @@
             osc.start(now + i * 0.9); osc.stop(now + i * 0.9 + 0.9);
           });
 
-          const combined = new MediaStream([...stream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-          const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
-          const rec = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 1800000 });
-          const chunks = [];
-          rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+          combined = new MediaStream([...stream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+          rec = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 1800000 });
+          const recording = captureRecording(rec, [], 15000); recording.catch(() => {});
           rec.start();
 
           const startT = performance.now();
@@ -1173,11 +1232,19 @@
             draw();
           });
 
-          const blob = await new Promise((res) => { rec.onstop = () => res(new Blob(chunks, { type: 'video/webm' })); rec.stop(); });
+          if (rec.state !== 'inactive') rec.stop();
+          const blob = await recording;
           status.classList.add('hidden');
+          setProgress(false);
           await loadFile(new File([blob], 'shrinklab-demo.webm', { type: 'video/webm' }));
         } catch (err) {
-          status.textContent = 'Demo generation failed: ' + err.message;
+          status.textContent = 'Demo generation failed: ' + err.message; toast(status.textContent);
+        } finally {
+          if (rec && rec.state !== 'inactive') rec.stop();
+          if (combined) combined.getTracks().forEach(t => t.stop());
+          else if (stream) stream.getTracks().forEach(t => t.stop());
+          if (master) master.disconnect();
+          setProgress(false);
         }
       }
 
@@ -1201,7 +1268,7 @@
           const si = reverse ? len - 1 - i : i;
           let env = gain;
           if (fi > 0 && i < fi) env *= i / fi;
-          if (fo > 0 && i > len - fo) env *= Math.max(0, (len - i) / fo);
+          if (fo > 0 && i >= len - fo) env *= Math.max(0, (len - 1 - i) / Math.max(1, fo - 1));
           if (mono) {
             let sum = 0; for (let c = 0; c < ch.length; c++) sum += ch[c][si];
             const s = Math.max(-1, Math.min(1, (sum / ch.length) * env));
@@ -1221,12 +1288,13 @@
         setProgress(true, 'Decoding audio…', 20);
         try {
           const buf = await decodeCurrentAudio();
-          if (!buf) { setProgress(false); return toast('No decodable audio track found'); }
+          if (!buf) { return toast('No decodable audio track found'); }
           const { start, end } = getRange();
           const speed = parseFloat($('audSpeed').value) || 1;
-          const sIdx = Math.floor(start * buf.sampleRate);
+          const sIdx = Math.min(buf.length, Math.floor(start * buf.sampleRate));
           const eIdx = Math.min(buf.length, Math.floor(end * buf.sampleRate));
-          const sliceLen = Math.max(1, eIdx - sIdx);
+          if (eIdx <= sIdx) throw new Error('No audio exists in the selected range.');
+          const sliceLen = eIdx - sIdx;
           const off = new OfflineAudioContext(buf.numberOfChannels, Math.max(1, Math.floor(sliceLen / speed)), buf.sampleRate);
           const sb = off.createBuffer(buf.numberOfChannels, sliceLen, buf.sampleRate);
           for (let c = 0; c < buf.numberOfChannels; c++) sb.copyToChannel(buf.getChannelData(c).subarray(sIdx, eIdx), c);
@@ -1245,60 +1313,64 @@
           setProgress(false);
           const fn = `${baseName()}${reverse ? '-reversed' : ''}.wav`;
           addOutputCard({ title: fn, blob: wav, filename: fn, previewKind: 'audio' });
-        } catch (err) { setProgress(false); alert('Audio export failed: ' + err.message); }
+        } catch (err) { toast('Audio export failed: ' + err.message); } finally { setProgress(false); }
       }
 
       async function exportVideo() {
         if (isBusy || mediaKind !== 'video') { if (mediaKind !== 'video') toast('Load a video file first'); return; }
         const { start, end, len } = getRange();
-        const scale = $('vidScale').value, bitrate = parseInt($('vidBitrate').value, 10);
-        const speed = parseFloat($('vidSpeed').value) || 1, mute = $('vidMute').checked;
-        const vEl = $('videoPreview');
-        let tw = vEl.videoWidth || 640, th = vEl.videoHeight || 360;
-        if (scale !== 'orig') { const m = parseInt(scale, 10); if (tw > m) { th = Math.round(th * m / tw); tw = m; } }
-        if (tw % 2) tw--; if (th % 2) th--;
-
+        const scale = $('vidScale').value, bitrate = Number($('vidBitrate').value);
+        const speed = Number($('vidSpeed').value) || 1, mute = $('vidMute').checked;
+        let v, rec, acNode, dest, stream, animation;
         setProgress(true, 'Preparing encoder…', 2);
-        const c = document.createElement('canvas'); c.width = tw; c.height = th;
-        const g = c.getContext('2d');
-        const v = document.createElement('video');
-        v.src = mediaURL; v.muted = mute; v.playsInline = true; v.playbackRate = speed;
-        await new Promise((r) => { v.onloadedmetadata = r; });
-        await seekVideo(v, start);
-
-        const tracks = [...c.captureStream(30).getVideoTracks()];
-        let acNode = null;
-        if (!mute) {
-          try {
+        try {
+          const mime = recorderType();
+          v = await openVideo();
+          const sw = v.videoWidth, sh = v.videoHeight;
+          if (!sw || !sh) throw new Error('Video dimensions are unavailable.');
+          const limit = Number(scale), ratio = scale === 'orig' ? 1 : Math.min(1, limit / Math.max(sw,sh), Math.round(limit * 9/16) / Math.min(sw,sh));
+          const tw = Math.max(2, Math.floor(sw * ratio / 2) * 2), th = Math.max(2, Math.floor(sh * ratio / 2) * 2);
+          await seekVideo(v, start); v.playbackRate = speed;
+          const c = document.createElement('canvas'); c.width = tw; c.height = th;
+          const g = c.getContext('2d'); g.drawImage(v,0,0,tw,th);
+          stream = c.captureStream(30);
+          if (!mute) {
             const ac = getAudioCtx(); if (ac.state === 'suspended') await ac.resume();
-            acNode = ac.createMediaElementSource(v);
-            const dest = ac.createMediaStreamDestination();
-            acNode.connect(dest);
-            tracks.push(...dest.stream.getAudioTracks());
-          } catch {}
-        }
-        const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus'
-          : MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
-        const rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mime, videoBitsPerSecond: bitrate });
-        const chunks = [];
-        rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-        const doneP = new Promise((r) => { rec.onstop = () => r(new Blob(chunks, { type: 'video/webm' })); });
-        rec.start(150);
-        await v.play();
-        await new Promise((res) => {
-          function tick() {
-            g.drawImage(v, 0, 0, tw, th);
-            setProgress(true, `Encoding (${tw}×${th} @ ${speed}×)…`, ((v.currentTime - start) / len) * 100);
-            if (v.currentTime >= end || v.ended) res(); else requestAnimationFrame(tick);
+            acNode = ac.createMediaElementSource(v); dest = ac.createMediaStreamDestination();
+            acNode.connect(dest); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+            v.muted = false;
           }
-          tick();
-        });
-        v.pause(); rec.stop();
-        const blob = await doneP;
-        if (acNode) acNode.disconnect();
-        setProgress(false);
-        const fn = `${baseName()}${mute ? '-muted' : speed !== 1 ? `-${speed}x` : '-trimmed'}.webm`;
-        addOutputCard({ title: fn, blob, filename: fn, previewKind: 'video' });
+          rec = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:bitrate });
+          const timeout = Math.max(15000, len / speed * 1000 + 15000);
+          const recording = captureRecording(rec, [], timeout);
+          recording.catch(() => {});
+          rec.start(150); await v.play();
+          await new Promise((resolve,reject) => {
+            const started = performance.now();
+            function tick() {
+              try {
+                g.drawImage(v,0,0,tw,th);
+                setProgress(true, `Encoding (${tw}×${th} @ ${speed}×)…`, (v.currentTime-start)/len*100);
+                if (v.currentTime >= end || v.ended || (v.currentTime >= end - 0.015)) resolve();
+                else if (performance.now()-started > timeout-5000 || rec.state === 'inactive') reject(new Error('Video encoding stalled.'));
+                else animation = requestAnimationFrame(tick);
+              } catch(err) { reject(err); }
+            }
+            tick();
+          });
+          v.pause(); if (rec.state !== 'inactive') rec.stop();
+          const blob = await recording;
+          const fn = `${baseName()}${mute ? '-muted' : speed !== 1 ? `-${speed}x` : '-trimmed'}.webm`;
+          addOutputCard({title:fn,blob,filename:fn,previewKind:'video'});
+        } catch(err) { toast('Video export failed: ' + err.message); }
+        finally {
+          if (animation) cancelAnimationFrame(animation);
+          if (rec && rec.state !== 'inactive') rec.stop();
+          if (acNode) acNode.disconnect();
+          if (stream) stream.getTracks().forEach(t => t.stop());
+          if (v) stopMedia(v);
+          setProgress(false);
+        }
       }
 
       // Pure-JS GIF89a + LZW Encoder
@@ -1349,16 +1421,17 @@
 
       async function exportGif() {
         if (isBusy || mediaKind !== 'video') { if (mediaKind !== 'video') toast('Load a video file first'); return; }
+        setProgress(true, 'Preparing GIF…', 2);
+        let v;
+        try {
         const { start, len } = getRange();
         const fps = parseInt($('gifFps').value, 10), w = parseInt($('gifWidth').value, 10), order = $('gifOrder').value;
-        const vEl = $('videoPreview');
-        const h = Math.max(60, Math.round((vEl.videoHeight / (vEl.videoWidth || 1)) * w));
-        const total = Math.max(2, Math.floor(Math.min(8, len) * fps));
+        v = await openVideo();
+        const h = Math.max(1, Math.round((v.videoHeight / v.videoWidth) * w));
+        if (w*h* Math.max(2, Math.ceil(Math.min(8,len)*fps)) > 60_000_000) throw new Error('GIF is too large. Select a smaller width or range.');
+        const total = Math.max(1, Math.ceil(Math.min(8, len) * fps));
         const c = document.createElement('canvas'); c.width = w; c.height = h;
         const g = c.getContext('2d', { willReadFrequently: true });
-        const v = document.createElement('video'); v.src = mediaURL; v.muted = true; v.playsInline = true;
-        await new Promise((r) => { v.onloadedmetadata = r; });
-
         const frames = [];
         for (let i = 0; i < total; i++) {
           await seekVideo(v, start + i / fps);
@@ -1378,58 +1451,64 @@
         setProgress(false);
         const fn = `${baseName()}.gif`;
         addOutputCard({ title: `${fn} (${w}×${h})`, blob, filename: fn, previewKind: 'gif' });
+        } catch (err) { toast('GIF export failed: ' + err.message); }
+        finally { if (v) stopMedia(v); setProgress(false); }
       }
 
-      function grabFrame() {
-        if (mediaKind !== 'video') return toast('Load a video file first');
-        const fmt = $('frameFormat').value, q = (parseInt($('frameQuality').value, 10) || 92) / 100;
+      async function grabFrame() {
+        if (isBusy || mediaKind !== 'video') return;
         const vEl = $('videoPreview');
-        const c = document.createElement('canvas');
-        c.width = vEl.videoWidth || 640; c.height = vEl.videoHeight || 360;
-        c.getContext('2d').drawImage(vEl, 0, 0, c.width, c.height);
-        c.toBlob((blob) => {
-          if (!blob) return;
-          const fn = `${baseName()}-${vEl.currentTime.toFixed(2)}s.${fmt.split('/')[1]}`;
-          addOutputCard({ title: `Frame @ ${vEl.currentTime.toFixed(2)}s`, blob, filename: fn, previewKind: 'image' });
-        }, fmt, q);
+        setProgress(true, 'Capturing frame…', 20);
+        try {
+          await waitMedia(vEl, () => vEl.readyState >= 2, 'loadeddata');
+          vEl.pause();
+          const time = vEl.currentTime;
+          const fmt = $('frameFormat').value, q = Number($('frameQuality').value)/100;
+          const c = document.createElement('canvas'); c.width = vEl.videoWidth; c.height = vEl.videoHeight;
+          c.getContext('2d').drawImage(vEl,0,0);
+          const blob = await canvasBlob(c,fmt,q);
+          const extension = {'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[blob.type];
+          if (!extension) throw new Error('Unsupported image format.');
+          const fn = `${baseName()}-${time.toFixed(2)}s.${extension}`;
+          addOutputCard({title:`Frame @ ${time.toFixed(2)}s`,blob,filename:fn,previewKind:'image'});
+        } catch(err) { toast('Frame capture failed: '+err.message); }
+        finally { setProgress(false); }
       }
 
       async function makeContactSheet() {
-        if (mediaKind !== 'video') return toast('Load a video file first');
-        const { start, len } = getRange();
-        const vEl = $('videoPreview');
-        const tw = 480, th = Math.round((vEl.videoHeight / (vEl.videoWidth || 1)) * tw);
-        const c = document.createElement('canvas'); c.width = tw * 2; c.height = th * 2;
-        const g = c.getContext('2d');
-        const v = document.createElement('video'); v.src = mediaURL; v.muted = true;
-        await new Promise((r) => { v.onloadedmetadata = r; });
-
-        setProgress(true, 'Building 2×2 contact sheet…', 15);
-        for (let i = 0; i < 4; i++) {
-          const t = start + (len * (i + 0.5)) / 4;
-          await seekVideo(v, t);
-          const x = (i % 2) * tw, y = Math.floor(i / 2) * th;
-          g.drawImage(v, x, y, tw, th);
-          g.fillStyle = 'rgba(0,0,0,0.68)'; g.fillRect(x + 8, y + th - 28, 72, 22);
-          g.fillStyle = '#fff'; g.font = 'bold 13px monospace'; g.fillText(fmtTime(t), x + 14, y + th - 12);
-          setProgress(true, `Frame ${i + 1}/4…`, (i + 1) * 25);
-        }
-        setProgress(false);
-        c.toBlob((blob) => {
-          if (!blob) return;
-          const fn = `${baseName()}-contact-sheet.png`;
-          addOutputCard({ title: fn, blob, filename: fn, previewKind: 'image' });
-        }, 'image/png');
+        if(isBusy || mediaKind !== 'video') return;
+        let v;
+        setProgress(true, 'Building 2×2 contact sheet…', 5);
+        try {
+          const { start, len } = getRange();
+          v = await openVideo();
+          const scale = Math.min(480/v.videoWidth, 480/v.videoHeight);
+          const tw = Math.max(1,Math.round(v.videoWidth*scale)), th = Math.max(1,Math.round(v.videoHeight*scale));
+          const c = document.createElement('canvas'); c.width = tw*2; c.height = th*2;
+          const g = c.getContext('2d');
+          for(let i=0;i<4;i++) {
+            const t=start+len*(i+0.5)/4; await seekVideo(v,t);
+            const x=i%2*tw,y=Math.floor(i/2)*th;
+            g.drawImage(v,x,y,tw,th);
+            g.font='bold 13px monospace'; const label=fmtTime(t);
+            g.fillStyle='rgba(0,0,0,0.68)'; g.fillRect(x+8,y+th-28,g.measureText(label).width+12,22);
+            g.fillStyle='#fff'; g.fillText(label,x+14,y+th-12);
+            setProgress(true,`Frame ${i+1}/4…`,(i+1)*25);
+          }
+          const blob=await canvasBlob(c,'image/png'); const fn=`${baseName()}-contact-sheet.png`;
+          addOutputCard({title:fn,blob,filename:fn,previewKind:'image'});
+        } catch(err) { toast('Contact sheet failed: '+err.message); }
+        finally { if(v)stopMedia(v); setProgress(false); }
       }
 
       // Wire events
       const dz = $('dropZone'), fi = $('fileInput');
-      dz.addEventListener('click', (e) => { if (!e.target.closest('#btnDemoHero')) fi.click(); });
+      dz.addEventListener('click', (e) => { if (!isBusy && !e.target.closest('#btnDemoHero')) fi.click(); });
       $('btnPick').addEventListener('click', (e) => { e.stopPropagation(); fi.click(); });
       $('btnChangeFile').addEventListener('click', () => fi.click());
       $('btnDemoNav').addEventListener('click', createDemoClip);
       $('btnDemoHero').addEventListener('click', (e) => { e.stopPropagation(); createDemoClip(); });
-      fi.addEventListener('change', (e) => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+      fi.addEventListener('change', (e) => { const file=e.target.files[0]; fi.value=''; if (file) loadFile(file); });
 
       ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('drop-active'); }));
       ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('drop-active'); }));
@@ -1437,7 +1516,7 @@
 
       $('trimStart').addEventListener('input', () => {
         if (parseFloat($('trimStart').value) >= parseFloat($('trimEnd').value)) $('trimEnd').value = Math.min(duration, parseFloat($('trimStart').value) + 0.1).toFixed(2);
-        if (mediaKind === 'video') $('videoPreview').currentTime = parseFloat($('trimStart').value);
+        if (mediaKind) $(mediaKind === 'video' ? 'videoPreview' : 'audioPreview').currentTime = getRange().start;
         updateRangeLabel();
       });
       $('trimEnd').addEventListener('input', () => {
@@ -1451,7 +1530,7 @@
         vEl.playbackRate = parseFloat($('vidSpeed').value) || 1;
         vEl.muted = $('vidMute').checked;
         vEl.currentTime = start;
-        vEl.play();
+        vEl.play().catch(err => toast('Preview failed: '+err.message));
         const check = () => { if (vEl.currentTime >= end || vEl.paused) { vEl.pause(); vEl.removeEventListener('timeupdate', check); } };
         vEl.addEventListener('timeupdate', check);
       });
@@ -1471,18 +1550,29 @@
       // PixelForge Studio Credits Pop-up
       const creditModal = $('creditModal');
       const chkDontShow = $('chkDontShow');
-      function openCredits() { creditModal.classList.add('open'); }
+      let creditFocus;
+      function openCredits() { creditFocus = document.activeElement; creditModal.classList.add('open'); $('btnEnterStudio').focus(); }
       function closeCredits() {
         creditModal.classList.remove('open');
-        if (chkDontShow.checked) localStorage.setItem('mf-hide-credits', '1');
+        if (creditFocus && creditFocus.focus) creditFocus.focus();
+        if (chkDontShow.checked) safeStorage.set('mf-hide-credits', '1');
       }
       $('btnCloseCredits').addEventListener('click', closeCredits);
       $('btnEnterStudio').addEventListener('click', closeCredits);
       $('btnOpenCredits').addEventListener('click', (e) => { e.preventDefault(); openCredits(); });
       creditModal.addEventListener('click', (e) => { if (e.target === creditModal) closeCredits(); });
-      window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && creditModal.classList.contains('open')) closeCredits(); });
+      window.addEventListener('keydown', e => {
+        if (!creditModal.classList.contains('open')) return;
+        if (e.key === 'Escape') closeCredits();
+        if (e.key === 'Tab') {
+          const nodes = [...creditModal.querySelectorAll('button,a,input')];
+          const first=nodes[0],last=nodes[nodes.length-1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      });
 
-      if (localStorage.getItem('mf-hide-credits') !== '1') {
+      if (safeStorage.get('mf-hide-credits') !== '1') {
         setTimeout(openCredits, 320);
       }
     })();
