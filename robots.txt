@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://shrinklab.pixelforgestudio.space/sitemap.xml
