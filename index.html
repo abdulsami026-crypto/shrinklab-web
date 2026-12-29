@@ -1605,7 +1605,8 @@
   </script>
 <script>
 (() => {
-  const id = 'G-SKRFF2EJ38';
+  const id = location.hostname === 'shrinklab.pixelforgestudio.space' ? 'G-DPWJJVHP1S' : location.hostname === 'abdulsami026-crypto.github.io' ? 'G-SKRFF2EJ38' : null;
+  if(!id || location.protocol!=='https:') return;
   const key = 'shrinklab-analytics-consent-v1';
   const control = document.getElementById('analyticsConsent');
   if (!control) return;
@@ -1616,13 +1617,14 @@
     window['ga-disable-' + id] = false;
     window.dataLayer = window.dataLayer || [];
     window.gtag = function(){ window.dataLayer.push(arguments); };
+    window.gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
     window.gtag('js', new Date());
     window.gtag('config', id, {
       send_page_view: false, allow_google_signals: false,
       allow_ad_personalization_signals: false, cookie_path:location.hostname === 'abdulsami026-crypto.github.io' ? '/shrinklab-web/' : '/', cookie_domain:location.hostname
     });
     window.gtag('event', 'page_view', {
-      page_location: 'https://shrinklab.pixelforgestudio.space/',
+      page_location: location.origin + (location.hostname === 'abdulsami026-crypto.github.io' ? '/shrinklab-web/' : '/'),
       page_title: document.title,
       page_referrer: document.referrer ? new URL(document.referrer).origin + '/' : ''
     });
