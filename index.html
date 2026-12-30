@@ -635,7 +635,7 @@
           <line x1="12" y1="3" x2="12" y2="15"/>
         </svg>
       </div>
-      <h2>Drop a video or audio file to begin</h2>
+      <h2 id="contact-sheet">Drop a video or audio file to begin</h2>
       <p>Supports browser-decodable MP4, WebM, MOV, MP3, WAV, M4A &amp; OGG. Codec support varies by browser. Files never leave your device.</p>
       <div class="drop-cta">
         <button id="btnPick" type="button" class="btn btn-primary">Choose File</button>
@@ -881,6 +881,7 @@
         <a href="https://pixelforgestudio.space/" target="_blank" rel="noopener">Studio Home</a>
         <a href="https://fitly.pixelforgestudio.space/" target="_blank" rel="noopener">Fitly File Tools</a>
         <a href="https://github.com/abdulsami026-crypto/shrinklab-web" target="_blank" rel="noopener">Source on GitHub</a>
+        <a href="video-contact-sheet-generator/">Video contact sheet guide</a>
         <a href="#credits" id="btnOpenCredits">Credits</a>
       </div>
       <div style="font-size:0.74rem">Media files are processed strictly in your browser. Zero media uploads • MIT License.</div>
@@ -1161,7 +1162,7 @@
           $('mediaDur').textContent = fmtTime(duration);
           for (const id of ['trimStart','trimEnd']) { $(id).max = duration; $(id).step = 'any'; }
           $('trimStart').value = 0; $('trimEnd').value = duration;
-          setTab(kind === 'video' ? 'video' : 'audio'); updateRangeLabel();
+          setTab(kind === 'video' ? (location.hash === '#contact-sheet' ? 'frame' : 'video') : 'audio'); updateRangeLabel();
           decodeCurrentAudio().then(buf => {
             if (mediaFile !== file) return;
             if (buf && kind === 'video') $('videoWaveWrap').classList.remove('hidden');
